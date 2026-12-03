@@ -22,7 +22,11 @@ from .const import (
     SENSOR_TYPES,
     CONF_INTEGRATION_TYPE,
     CONF_SENSOR_OPTIONS,  # Changed from CONF_SENSORS to CONF_SENSOR_OPTIONS
+    BIO_REGIONS,
+    WARNING_LEVELS,
+    ATTRIBUTION,
 )
+from .dhmz import highest_level
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -32,7 +36,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
     
     try:
         # Determine which sensors to create based on integration type
-        if entry.data[CONF_INTEGRATION_TYPE] == "both":
+        if entry.data[CONF_INTEGRATION_TYPE] == "weather":
+            # Weather only: this platform is loaded just for the DHMZ warning sensors
+            available_sensors = {}
+        elif entry.data[CONF_INTEGRATION_TYPE] == "both":
             # If "both", only create selected sensors
             selected_sensors = entry.data.get(CONF_SENSOR_OPTIONS, [])
             available_sensors = {k: v for k, v in SENSOR_TYPES.items() if k in selected_sensors}
@@ -50,7 +57,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
                     entry.data["city"]
                 )
             )
-        
+
+        alerts = hass.data[DOMAIN][entry.entry_id].get("alerts")
+        if alerts is not None:
+            city = entry.data["city"]
+            if alerts.area:
+                entities.append(VrijemeHrvatskaWarningsSensor(alerts, city))
+                entities.append(VrijemeHrvatskaWarningLevelSensor(alerts, city))
+            if alerts.region:
+                entities.append(VrijemeHrvatskaBioSensor(alerts, city))
+
         if entities:
             async_add_entities(entities)
             _LOGGER.info("Successfully set up %d sensors for %s", len(entities), entry.data["city"])
@@ -147,3 +163,110 @@ class VrijemeHrvatskaSensor(CoordinatorEntity, SensorEntity):
         except (ValueError, TypeError):
             _LOGGER.warning("Invalid pressure trend value: %s", value)
             return None
+
+
+
+def _device_info(city):
+    return {
+        "identifiers": {(DOMAIN, city)},
+        "name": f"Vrijeme HR {city}",
+        "manufacturer": "DHMZ",
+        "model": "Weather Station",
+        "configuration_url": "https://meteo.hr/",
+    }
+
+
+class _AlertsBase(CoordinatorEntity, SensorEntity):
+    """Common bits of the DHMZ warning and biometeo sensors."""
+
+    _attr_attribution = ATTRIBUTION
+    _attr_has_entity_name = True
+
+    def __init__(self, coordinator, city, key, name, icon):
+        super().__init__(coordinator)
+        self._city = city
+        self._attr_unique_id = f"vrijeme_hr_{city}_{key}"
+        self._attr_name = name
+        self._attr_icon = icon
+        self._attr_device_info = _device_info(city)
+
+    @property
+    def _d(self) -> dict:
+        return self.coordinator.data or {}
+
+    def _list(self, day: str, lang: str) -> list:
+        return (self._d.get(day) or {}).get(lang) or []
+
+
+class VrijemeHrvatskaWarningsSensor(_AlertsBase):
+    """Number of DHMZ warnings for the area today; details in attributes."""
+
+    def __init__(self, coordinator, city):
+        super().__init__(coordinator, city, "warnings", "Warnings", "mdi:alert-outline")
+
+    @property
+    def native_value(self):
+        return len(self._list("today", "hr") or self._list("today", "en"))
+
+    @property
+    def icon(self):
+        return "mdi:alert" if self.native_value else "mdi:alert-outline"
+
+    @property
+    def extra_state_attributes(self):
+        return {
+            "area": self._d.get("area"),
+            "highest_level": highest_level(self._list("today", "hr") or self._list("today", "en")),
+            "highest_level_tomorrow": highest_level(self._list("tomorrow", "hr") or self._list("tomorrow", "en")),
+            "today": self._list("today", "hr"),
+            "tomorrow": self._list("tomorrow", "hr"),
+            "today_en": self._list("today", "en"),
+            "tomorrow_en": self._list("tomorrow", "en"),
+            "source": "https://meteo.hr/upozorenja.php",
+        }
+
+
+class VrijemeHrvatskaWarningLevelSensor(_AlertsBase):
+    """Highest DHMZ warning level for the area today: none, yellow, orange or red."""
+
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = WARNING_LEVELS
+
+    def __init__(self, coordinator, city):
+        super().__init__(coordinator, city, "warning_level", "Warning Level", "mdi:alert-octagon-outline")
+
+    @property
+    def native_value(self):
+        return highest_level(self._list("today", "hr") or self._list("today", "en"))
+
+
+class VrijemeHrvatskaBioSensor(_AlertsBase):
+    """DHMZ biometeorological forecast: the region's index today, texts in attributes."""
+
+    def __init__(self, coordinator, city):
+        super().__init__(coordinator, city, "biometeo", "Biometeorological Forecast", "mdi:heart-pulse")
+
+    @property
+    def _days(self) -> list:
+        return (self._d.get("bio") or {}).get("days") or []
+
+    @property
+    def native_value(self):
+        days = self._days
+        return days[0].get("index") if days else None
+
+    @property
+    def extra_state_attributes(self):
+        days = self._days
+        region = self._d.get("region")
+        return {
+            "region": region,
+            "region_name": BIO_REGIONS.get(region, region),
+            "issued": (self._d.get("bio") or {}).get("issued"),
+            "date": days[0]["date"] if days else None,
+            "text": days[0]["text"] if days else None,
+            "tomorrow_index": days[1]["index"] if len(days) > 1 else None,
+            "tomorrow_text": days[1]["text"] if len(days) > 1 else None,
+            "days": days,
+            "language": "hr",
+        }

@@ -1,10 +1,18 @@
+import asyncio
 from datetime import timedelta
 import logging
 import re
 import xmltodict
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
-from .const import CROATIA_URL
+from .const import (
+    ALERTS_UPDATE_INTERVAL,
+    BIO_URL,
+    CAP_TODAY_URL,
+    CAP_TOMORROW_URL,
+    CROATIA_URL,
+)
+from .dhmz import parse_bio, parse_cap
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -99,3 +107,58 @@ class VrijemeHrvatskaDataUpdateCoordinator(DataUpdateCoordinator):
 
         except Exception as err:
             raise UpdateFailed(f"Error fetching data: {err}") from err
+
+
+class VrijemeHrvatskaAlertsCoordinator(DataUpdateCoordinator):
+    """Fetch DHMZ warnings (CAP, today and tomorrow) and the biometeorological forecast."""
+
+    def __init__(self, hass, city, area, region):
+        super().__init__(
+            hass,
+            _LOGGER,
+            name=f"vrijeme_hr_alerts_{city}",
+            update_interval=timedelta(seconds=ALERTS_UPDATE_INTERVAL),
+        )
+        self.area = area
+        self.region = region
+
+    async def _fetch(self, session, url):
+        async with session.get(url, timeout=30) as response:
+            if response.status != 200:
+                raise UpdateFailed(f"{url}: HTTP {response.status}")
+            return await response.text()
+
+    async def _async_update_data(self):
+        session = async_get_clientsession(self.hass)
+        previous = self.data if isinstance(self.data, dict) else {}
+        urls = []
+        if self.area:
+            urls += [CAP_TODAY_URL, CAP_TOMORROW_URL]
+        if self.region:
+            urls.append(BIO_URL)
+        results = await asyncio.gather(*(self._fetch(session, u) for u in urls), return_exceptions=True)
+        texts = dict(zip(urls, results))
+        failed = [u for u, r in texts.items() if isinstance(r, Exception)]
+        if urls and len(failed) == len(urls):
+            raise UpdateFailed(f"All DHMZ feeds failed: {texts[failed[0]]}")
+        for url in failed:
+            _LOGGER.warning("DHMZ feed %s failed, keeping previous data: %s", url, texts[url])
+
+        data = {"area": self.area, "region": self.region}
+        try:
+            for key, url in (("today", CAP_TODAY_URL), ("tomorrow", CAP_TOMORROW_URL)):
+                if not self.area:
+                    data[key] = {"hr": [], "en": []}
+                elif url in failed:
+                    data[key] = previous.get(key, {"hr": [], "en": []})
+                else:
+                    data[key] = await self.hass.async_add_executor_job(parse_cap, texts[url], self.area)
+            if not self.region:
+                data["bio"] = {"issued": "", "days": []}
+            elif BIO_URL in failed:
+                data["bio"] = previous.get("bio", {"issued": "", "days": []})
+            else:
+                data["bio"] = await self.hass.async_add_executor_job(parse_bio, texts[BIO_URL], self.region)
+        except Exception as err:
+            raise UpdateFailed(f"Error parsing DHMZ feeds: {err}") from err
+        return data

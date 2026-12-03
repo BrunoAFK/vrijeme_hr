@@ -33,7 +33,9 @@
         "step": {
             "init": {
                 "data": {
-                    "update_interval": "Učestalost ažuriranja u sekundama"
+                    "update_interval": "Učestalost ažuriranja u sekundama",
+                    "warning_area": "DHMZ upozorenja za (županija ili morsko područje)",
+                    "bio_region": "Regija biometeorološke prognoze"
                 }
             }
         }

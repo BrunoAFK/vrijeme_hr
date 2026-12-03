@@ -19,6 +19,83 @@ CONF_WEATHER_SENSORS = "weather_sensors"  # instead of sensor_options
 
 DEFAULT_UPDATE_INTERVAL = 3600
 
+# DHMZ warnings (CAP) and biometeorological forecast
+CONF_WARNING_AREA = "warning_area"
+CONF_BIO_REGION = "bio_region"
+CAP_TODAY_URL = "https://meteo.hr/upozorenja/cap_hr_today.xml"
+CAP_TOMORROW_URL = "https://meteo.hr/upozorenja/cap_hr_tomorrow.xml"
+BIO_URL = "https://prognoza.hr/bio_novo.xml"
+ALERTS_UPDATE_INTERVAL = 900
+WARNING_LEVELS = ["none", "yellow", "orange", "red"]
+
+# Areas as DHMZ names them in the CAP feed (counties, the city of Zagreb and sea areas).
+WARNING_AREAS = [
+    "Bjelovarsko-bilogorska", "Brodsko-posavska", "Dubrovačko-neretvanska", "Grad Zagreb",
+    "Istarska", "Karlovačka", "Koprivničko-križevačka", "Krapinsko-zagorska", "Ličko-senjska",
+    "Međimurska", "Osječko-baranjska", "Požeško-slavonska", "Primorsko-goranska",
+    "Sisačko-moslavačka", "Splitsko-dalmatinska", "Šibensko-kninska", "Varaždinska",
+    "Virovitičko-podravska", "Vukovarsko-srijemska", "Zadarska", "Zagrebačka",
+    "Zapadna obala Istre", "Kvarner i Kvarnerić", "Velebitski kanal", "Sjeverna Dalmacija",
+    "Srednja Dalmacija", "Južna Dalmacija",
+]
+
+# Regions of the DHMZ biometeorological forecast.
+BIO_REGIONS = {
+    "istocna": "Istočna Hrvatska",
+    "sredisnja": "Središnja Hrvatska",
+    "gorska": "Gorska Hrvatska",
+    "sjevernijadran": "Sjeverni Jadran",
+    "juznijadran": "Južni Jadran",
+}
+
+# Best guess from the station name; the user can change both in the options.
+CITY_ALERT_DEFAULTS = [
+    ("zagreb", "Grad Zagreb", "sredisnja"),
+    ("split", "Splitsko-dalmatinska", "juznijadran"),
+    ("makarska", "Splitsko-dalmatinska", "juznijadran"),
+    ("hvar", "Splitsko-dalmatinska", "juznijadran"),
+    ("dubrovnik", "Dubrovačko-neretvanska", "juznijadran"),
+    ("ploče", "Dubrovačko-neretvanska", "juznijadran"),
+    ("rijeka", "Primorsko-goranska", "sjevernijadran"),
+    ("mali lošinj", "Primorsko-goranska", "sjevernijadran"),
+    ("krk", "Primorsko-goranska", "sjevernijadran"),
+    ("pula", "Istarska", "sjevernijadran"),
+    ("pazin", "Istarska", "sjevernijadran"),
+    ("poreč", "Istarska", "sjevernijadran"),
+    ("zadar", "Zadarska", "sjevernijadran"),
+    ("šibenik", "Šibensko-kninska", "juznijadran"),
+    ("knin", "Šibensko-kninska", "juznijadran"),
+    ("osijek", "Osječko-baranjska", "istocna"),
+    ("vukovar", "Vukovarsko-srijemska", "istocna"),
+    ("gradište", "Vukovarsko-srijemska", "istocna"),
+    ("slavonski brod", "Brodsko-posavska", "istocna"),
+    ("požega", "Požeško-slavonska", "istocna"),
+    ("virovitica", "Virovitičko-podravska", "istocna"),
+    ("daruvar", "Bjelovarsko-bilogorska", "sredisnja"),
+    ("bjelovar", "Bjelovarsko-bilogorska", "sredisnja"),
+    ("koprivnica", "Koprivničko-križevačka", "sredisnja"),
+    ("križevci", "Koprivničko-križevačka", "sredisnja"),
+    ("varaždin", "Varaždinska", "sredisnja"),
+    ("čakovec", "Međimurska", "sredisnja"),
+    ("krapina", "Krapinsko-zagorska", "sredisnja"),
+    ("sisak", "Sisačko-moslavačka", "sredisnja"),
+    ("karlovac", "Karlovačka", "sredisnja"),
+    ("ogulin", "Karlovačka", "gorska"),
+    ("gospić", "Ličko-senjska", "gorska"),
+    ("senj", "Ličko-senjska", "sjevernijadran"),
+    ("parg", "Primorsko-goranska", "gorska"),
+    ("delnice", "Primorsko-goranska", "gorska"),
+]
+
+
+def default_alert_settings(city: str) -> tuple[str, str]:
+    """Guess the warning area and biometeo region for a DHMZ station name."""
+    name = (city or "").lower()
+    for prefix, area, region in CITY_ALERT_DEFAULTS:
+        if name.startswith(prefix) or prefix in name:
+            return area, region
+    return "", ""
+
 CROATIA_URL = "https://vrijeme.hr/hrvatska_n.xml"
 EUROPE_URL = "https://vrijeme.hr/europa_n.xml"
 

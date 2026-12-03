@@ -9,6 +9,8 @@
 - Supports `sensor`, `weather`, or both
 - Uses Home Assistant UI config flow
 - Supports configurable update interval
+- DHMZ weather warnings (meteo.hr CAP feed) for a county or sea area, in Croatian and English
+- DHMZ biometeorological forecast (how the weather affects health) for a region
 
 ## Important limitation
 This integration provides **current observations only** (not multi-day forecast output).
@@ -43,6 +45,21 @@ Choose:
 - integration type (`sensor`, `weather`, `both`)
 - city
 - update interval
+
+## Warnings and biometeorological forecast (1.1.0)
+Three extra sensors on the same device, refreshed every 15 minutes:
+
+| Sensor | State | Attributes |
+|---|---|---|
+| `Warnings` | number of DHMZ warnings for the area today | `highest_level`, `highest_level_tomorrow`, `today`, `tomorrow`, `today_en`, `tomorrow_en` (each warning: `event`, `level`, `type`, `onset`, `expires`, `description`, `instruction`) |
+| `Warning Level` | `none`, `yellow`, `orange` or `red` (today) | – |
+| `Biometeorological Forecast` | DHMZ index for the region today | `text`, `tomorrow_index`, `tomorrow_text`, `days`, `region`, `issued` (texts are in Croatian; DHMZ publishes no English version) |
+
+The area and region are guessed from the station (for example Zagreb-Maksimir → Grad Zagreb, Središnja Hrvatska).
+Change them, or turn them off, in `Settings -> Devices & Services -> Vrijeme HR -> Configure`.
+If the warning feed is down, the weather sensors keep working and the warning sensors keep their last data.
+
+Upgrading from 1.0.0 keeps your existing entities: their internal IDs are migrated on the first start.
 
 ## Available sensor fields
 - temperature

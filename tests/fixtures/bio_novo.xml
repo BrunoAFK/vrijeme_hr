@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Bioprognoza>
+<Prognozirano>02.12.2026 u 11:02</Prognozirano>
+	<Podaci>
+		<Datum>03.12.2026</Datum>
+		<Tekst>Biometeorološke prilike bit će uglavnom povoljne, no u unutrašnjosti postoji umjerena, a na sjevernom Jadranu i velika opasnost od djelovanja hladnog vala na zdravlje. Preporuke za postupanje u uvjetima hladnog vala nalaze se na mrežnim stranicama DHMZ-a. Osjet hladnoće će biti najizraženiji u jutarnjim satima te se savjetuje primjereno odijevanje i dodatna zaštita prilikom izlaska, osobito kroničnim bolesnicima i starijim osobama.</Tekst>
+		<station name="istocna">2</station>
+		<station name="sredisnja">2</station>
+		<station name="gorska">2</station>
+		<station name="sjevernijadran">2</station>
+		<station name="juznijadran">3</station>
+
+	</Podaci>
+	<Podaci>
+		<Datum>04.12.2026</Datum>
+		<Tekst>Nastavlja se razdoblje razmjerno povoljnih biometeoroloških prilika koje će kod većine osoba podržavati dobru koncentraciju i raspoloženje. Na sjevernom Jadranu i u unutrašnjosti će postojati umjerena opasnost od hladnog vala koji djeluje na zdravlje. Osjet hladnoće će na sjevernom Jadranu biti pojačan jakom burom. Kroničnim bolesnicima, osobito osobama s bolestima krvožilnog i dišnog sustava, savjetuje se dodatni oprez tijekom boravka na otvorenom.</Tekst>
+		<station name="istocna">2</station>
+		<station name="sredisnja">2</station>
+		<station name="gorska">2</station>
+		<station name="sjevernijadran">2</station>
+		<station name="juznijadran">3</station>
+
+	</Podaci>
+</Bioprognoza>

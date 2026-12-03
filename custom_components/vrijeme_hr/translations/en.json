@@ -16,7 +16,6 @@
                     "city": "City",
                     "update_interval": "Update interval in seconds (default: 3600)",
                     "sensor_options": "Weather Data to Display"
-                
                 }
             }
         },
@@ -34,7 +33,9 @@
         "step": {
             "init": {
                 "data": {
-                    "update_interval": "Update interval in seconds"
+                    "update_interval": "Update interval in seconds",
+                    "warning_area": "DHMZ warnings for (county or sea area)",
+                    "bio_region": "Biometeorological forecast region"
                 }
             }
         }

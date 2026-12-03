@@ -18,6 +18,11 @@ from .const import (
     CONF_SENSOR_OPTIONS,
     DEFAULT_UPDATE_INTERVAL,
     CROATIA_URL,
+    CONF_WARNING_AREA,
+    CONF_BIO_REGION,
+    WARNING_AREAS,
+    BIO_REGIONS,
+    default_alert_settings,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -205,12 +210,24 @@ class VrijemeHrvatskaOptionsFlow(config_entries.OptionsFlow):
         )
 
         if user_input is not None:
-            return self.async_create_entry(title="", data=user_input)
+            data = dict(user_input)
+            for key in (CONF_WARNING_AREA, CONF_BIO_REGION):
+                if data.get(key) == "off":
+                    data[key] = ""
+            return self.async_create_entry(title="", data=data)
 
         current_update_interval = self.config_entry.options.get(
             CONF_UPDATE_INTERVAL,
             self.config_entry.data.get(CONF_UPDATE_INTERVAL, DEFAULT_UPDATE_INTERVAL),
         )
+        default_area, default_region = default_alert_settings(self.config_entry.data.get(CONF_CITY, ""))
+        current_area = self.config_entry.options.get(CONF_WARNING_AREA, default_area) or "off"
+        current_region = self.config_entry.options.get(CONF_BIO_REGION, default_region) or "off"
+        off_label = "Isključeno" if is_croatian else "Off"
+        area_choices = {"off": off_label, **{a: a for a in WARNING_AREAS}}
+        if current_area not in area_choices:
+            area_choices[current_area] = current_area
+        region_choices = {"off": off_label, **BIO_REGIONS}
 
         return self.async_show_form(
             step_id="init",
@@ -220,5 +237,7 @@ class VrijemeHrvatskaOptionsFlow(config_entries.OptionsFlow):
                     default=current_update_interval,
                     description=update_interval_description,
                 ): vol.All(vol.Coerce(int), vol.Range(min=60, max=86400)),
+                vol.Optional(CONF_WARNING_AREA, default=current_area): vol.In(area_choices),
+                vol.Optional(CONF_BIO_REGION, default=current_region): vol.In(region_choices),
             })
         )
