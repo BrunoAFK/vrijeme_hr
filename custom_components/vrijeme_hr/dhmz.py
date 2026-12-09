@@ -54,10 +54,15 @@ def parse_cap(xml_text: str, area: str) -> dict[str, list[dict]]:
         lang = "en" if str(info.get("language", "")).lower().startswith("en") else "hr"
         level = _param(info, "awareness_level").split(";")
         kind = _param(info, "awareness_type").split(";")
+        lvl = level[1].strip().lower() if len(level) > 1 else ""
+        # DHMZ also lists every hazard at level green ("Nema upozorenja!", seen
+        # since 2026-12-09): green means no warning, so it is not passed on
+        if lvl == "green":
+            continue
         out[lang].append({
             "event": _clean(info.get("event")),
-            "level": level[1].strip() if len(level) > 1 else "",
-            "type": kind[1].strip() if len(kind) > 1 else "",
+            "level": lvl,
+            "type": kind[1].strip().lower() if len(kind) > 1 else "",
             "onset": _clean(info.get("onset")),
             "expires": _clean(info.get("expires")),
             "description": _clean(info.get("description")),

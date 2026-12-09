@@ -66,3 +66,43 @@ async def test_options_flow(hass, aioclient_mock):
     await hass.async_block_till_done()
     assert entry.options == {"update_interval": 3600, "warning_area": "Zagrebačka", "bio_region": ""}
     assert st(hass,"warnings").attributes["area"] == "Zagrebačka"
+
+async def test_city_missing_keeps_last_data(hass, aioclient_mock):
+    """DHMZ sometimes publishes an hour file without the station: keep the last values."""
+    entry, reg = await _setup(hass, aioclient_mock, old_ids=False)
+    before = st(hass, "temperature").state
+    assert before not in ("unavailable", "unknown")
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(CROATIA_URL, text=rd("hrvatska_n.xml").replace("Zagreb-Maksimir", "Zagreb-Nema"))
+    from custom_components.vrijeme_hr.coordinator import VrijemeHrvatskaDataUpdateCoordinator
+    coords = [c for c in _find_coords(hass, entry) if isinstance(c, VrijemeHrvatskaDataUpdateCoordinator)]
+    assert coords
+    await coords[0].async_refresh()
+    await hass.async_block_till_done()
+    assert st(hass, "temperature").state == before
+
+def _find_coords(hass, entry):
+    out = []
+    stack = [hass.data.get("vrijeme_hr", {})]
+    while stack:
+        o = stack.pop()
+        if isinstance(o, dict):
+            stack.extend(o.values())
+        elif isinstance(o, (list, tuple)):
+            stack.extend(o)
+        elif hasattr(o, "async_refresh"):
+            out.append(o)
+    rd_ = getattr(entry, "runtime_data", None)
+    if rd_ is not None:
+        stack = [rd_]
+        while stack:
+            o = stack.pop()
+            if hasattr(o, "async_refresh"):
+                out.append(o)
+            elif isinstance(o, dict):
+                stack.extend(o.values())
+            elif isinstance(o, (list, tuple)):
+                stack.extend(o)
+            elif hasattr(o, "__dict__"):
+                stack.extend(v for v in vars(o).values() if hasattr(v, "async_refresh") or isinstance(v, (dict, list, tuple)))
+    return out

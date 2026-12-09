@@ -5,6 +5,7 @@ import re
 import xmltodict
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.util import dt as dt_util
 from .const import (
     ALERTS_UPDATE_INTERVAL,
     BIO_URL,
@@ -15,6 +16,11 @@ from .const import (
 from .dhmz import parse_bio, parse_cap
 
 _LOGGER = logging.getLogger(__name__)
+
+# DHMZ sometimes publishes an hour file without some stations, or the feed
+# times out for a moment. Keep the last good values this long before going
+# unavailable, so one bad poll does not blank every entity.
+STALE_GRACE = timedelta(hours=3)
 
 class VrijemeHrvatskaDataUpdateCoordinator(DataUpdateCoordinator):
     """Class to manage fetching weather feed data."""
@@ -30,6 +36,7 @@ class VrijemeHrvatskaDataUpdateCoordinator(DataUpdateCoordinator):
         
         self.city = city
         self.url = CROATIA_URL
+        self._last_ok = None
 
     def _clean_num(self, value) -> str:
         """Normalize numeric string from XML (remove ANSI/control chars and symbols)."""
@@ -93,6 +100,7 @@ class VrijemeHrvatskaDataUpdateCoordinator(DataUpdateCoordinator):
                 if pressure_tendency is None:
                     pressure_tendency = previous.get("pressure_tendency")
 
+                self._last_ok = dt_util.utcnow()
                 return {
                     "temperature": self._to_float(pod.get("Temp")),
                     "humidity": self._to_int(pod.get("Vlaga")),
@@ -106,6 +114,13 @@ class VrijemeHrvatskaDataUpdateCoordinator(DataUpdateCoordinator):
                 }
 
         except Exception as err:
+            now = dt_util.utcnow()
+            if isinstance(self.data, dict) and self._last_ok and now - self._last_ok < STALE_GRACE:
+                _LOGGER.warning(
+                    "DHMZ feed problem for %s (%s); keeping data from %s",
+                    self.city, err, dt_util.as_local(self._last_ok).strftime("%H:%M"),
+                )
+                return self.data
             raise UpdateFailed(f"Error fetching data: {err}") from err
 
 
